@@ -1,0 +1,815 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NR-BOOKING — Bangladesh Bus Ticket Reservation</title>
+  <style>
+    /* ------------------------------------------------------------------
+       BanglaBus — Single‑file, no‑framework SPA (HTML + CSS + JS)
+       Features: Search → Pick Trip → Seat Map → Passenger → Payment (mock)
+       Ready for real gateway via minimal backend (SSLCommerz/bKash/Nagad).
+       ------------------------------------------------------------------ */
+
+    :root{
+      --brand-green:#006a4e; /* 🇧🇩 flag green */
+      --brand-red:#f42a41;   /* 🇧🇩 flag red */
+      --bg:#0b1b16;          /* deep greenish background */
+      --surface:#0f2a22;     /* card background */
+      --text:#eaf6ef;        /* light text */
+      --muted:#b9d5c6;       /* muted text */
+      --stroke:#1f3a31;      /* borders */
+      --accent:#16a34a;      /* emerald */
+      --warning:#f59e0b;     /* amber */
+      --danger:#ef4444;      /* red */
+      --shadow:0 20px 40px rgba(0,0,0,.25);
+    }
+
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0; font-family:Inter,system-ui,Segoe UI,Roboto,Helvetica,Arial,sans-serif;
+      background: radial-gradient(1200px 800px at 20% -10%, rgba(22,163,74,.25), transparent 60%),
+                  radial-gradient(1000px 800px at 120% 0%, rgba(244,42,65,.18), transparent 60%),
+                  linear-gradient(180deg, #08140f, #0b1b16);
+      color:var(--text);
+    }
+
+    a{color:inherit;text-decoration:none}
+    button{cursor:pointer;border:0}
+    input,select,textarea{background:#0e221c;color:var(--text);border:1px solid var(--stroke);border-radius:10px;padding:.75rem .9rem}
+    input::placeholder{color:#9ab8aa}
+    select{appearance:none;background-image:url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 20 20" fill="%23b9d5c6"><path d="M5 7l5 6 5-6H5z"/></svg>');background-repeat:no-repeat;background-position:calc(100% - .7rem) center;background-size:18px}
+
+    /* Navbar */
+    .nav{position:sticky;top:0;z-index:50;background:rgba(10,25,20,.8);backdrop-filter:blur(10px);border-bottom:1px solid var(--stroke)}
+    .nav-inner{max-width:1200px;margin:0 auto;padding:.8rem 1rem;display:flex;align-items:center;gap:1rem}
+    .logo{font-weight:900;font-size:1.25rem;letter-spacing:.3px;display:flex;align-items:center;gap:.6rem}
+    .logo-badge{width:28px;height:28px;border-radius:50%;background:radial-gradient(circle at 55% 45%, var(--brand-red) 0 40%, transparent 41%), var(--brand-green);box-shadow:0 0 0 2px #0b1b16 inset}
+    .nav-links{margin-left:auto;display:flex;gap:.2rem;flex-wrap:wrap}
+    .tab{padding:.55rem .85rem;border-radius:10px;color:var(--muted)}
+    .tab[aria-current="page"],.tab:hover{background:#0d211b;color:#fff;border:1px solid var(--stroke)}
+    .buy{margin-left:.4rem;background:linear-gradient(90deg, var(--brand-red), #ff884d);color:#fff;padding:.55rem .9rem;border-radius:10px;box-shadow:var(--shadow)}
+
+    /* Layout */
+    .wrap{max-width:1200px;margin:0 auto;padding:1.2rem}
+    .grid{display:grid;gap:1rem}
+    @media(min-width:900px){.grid-2{grid-template-columns:2fr 1.2fr}.grid-3{grid-template-columns:1fr 1fr 1fr}}
+
+    .card{background:linear-gradient(180deg, #0f2a22, #0c201a);border:1px solid var(--stroke);border-radius:18px;box-shadow:var(--shadow)}
+    .card.pad{padding:1rem}
+    .title{font-size:1.6rem;font-weight:800;margin:0 0 .6rem}
+    .muted{color:var(--muted)}
+
+    .hero{display:grid;gap:1rem;align-items:center;margin-top:1rem}
+    @media(min-width:900px){.hero{grid-template-columns:1.5fr 1fr}}
+    .hero h1{font-size:2.2rem;margin:.4rem 0 0}
+    .pill{display:inline-flex;align-items:center;gap:.5rem;border:1px solid var(--stroke);padding:.35rem .6rem;border-radius:999px;color:#d9f3e5;background:#0b1b16}
+
+    .row{display:flex;gap:.7rem;flex-wrap:wrap}
+    .btn{display:inline-flex;align-items:center;justify-content:center;gap:.5rem;border-radius:12px;padding:.7rem 1rem;background:#123428;color:#fff;border:1px solid var(--stroke)}
+    .btn.primary{background:linear-gradient(90deg,#0ea853,#16a34a)}
+    .btn.secondary{background:#0b241d}
+    .btn.warn{background:linear-gradient(90deg,#f59e0b,#ef7b16)}
+    .btn.ghost{background:transparent;border:1px dashed var(--stroke);color:var(--muted)}
+    .btn:disabled{opacity:.6;cursor:not-allowed}
+
+    /* Search form */
+    .form-grid{display:grid;grid-template-columns:1fr;gap:.8rem}
+    @media(min-width:700px){.form-grid{grid-template-columns:1.4fr 1.4fr .9fr .9fr .8fr .8fr}}
+    .form-grid label{font-size:.85rem;color:var(--muted)}
+
+    .chip{display:inline-flex;gap:.4rem;align-items:center;background:#0b241d;border:1px solid var(--stroke);border-radius:999px;padding:.3rem .6rem;font-size:.85rem}
+
+    /* Results list */
+    .trip{display:grid;grid-template-columns:1.6fr .9fr .9fr .9fr auto;gap:.8rem;align-items:center;border-top:1px solid var(--stroke);padding:1rem 0}
+    .trip:first-child{border-top:0}
+    .op{font-weight:700}
+    .tag{font-size:.8rem;border:1px solid var(--stroke);background:#102a22;color:#cbe8d8;border-radius:999px;padding:.2rem .5rem}
+
+    /* Seat map */
+    .seat-wrap{display:grid;grid-template-columns:1fr 330px;gap:1rem}
+    @media(max-width:1000px){.seat-wrap{grid-template-columns:1fr}}
+    .bus{position:relative;background:#0b241d;border:1px solid var(--stroke);border-radius:14px;padding:1rem}
+    .bus:before{content:"BUS";position:absolute;top:-10px;right:16px;font-size:.75rem;color:#7fbba1;background:#0b241d;padding:.2rem .45rem;border-radius:6px;border:1px solid var(--stroke)}
+    .row-seat{display:flex;gap:.5rem;margin:.4rem 0}
+    .seat{width:36px;height:36px;border-radius:8px;display:flex;align-items:center;justify-content:center;border:1px solid #2a4d40;background:#103328;color:#bfe7d3;font-weight:700}
+    .seat:hover{filter:brightness(1.05)}
+    .seat.selected{background:linear-gradient(180deg,#16a34a,#0ea853);border-color:#1dd06b;color:#fff}
+    .seat.booked{background:#341a1a;border-color:#5b2f2f;color:#b88}
+    .seat.female{background:#31293c;border-color:#5c4974;color:#d9c8f0}
+    .legend{display:flex;gap:.6rem;flex-wrap:wrap}
+    .legend .seat{width:20px;height:20px;font-size:.7rem}
+
+    /* Drawer / side */
+    .side{background:#0b241d;border:1px solid var(--stroke);border-radius:14px;padding:1rem;height:100%}
+    .total{font-size:1.4rem;font-weight:800}
+
+    .hr{height:1px;background:var(--stroke);margin:1rem 0}
+
+    /* Tables */
+    table{width:100%;border-collapse:collapse}
+    th,td{padding:.7rem;border-bottom:1px solid var(--stroke);text-align:left}
+
+    /* Modal */
+    .modal{position:fixed;inset:0;background:rgba(0,0,0,.5);backdrop-filter:blur(6px);display:none;align-items:center;justify-content:center;z-index:80}
+    .modal.active{display:flex}
+    .modal-card{width:min(980px,95vw);max-height:90vh;overflow:auto;background:#0f2a22;border:1px solid var(--stroke);border-radius:18px;box-shadow:var(--shadow)}
+
+    /* Toast */
+    .toast{position:fixed;bottom:20px;right:20px;display:grid;gap:.5rem;z-index:100}
+    .toast .t{background:#0b241d;border:1px solid var(--stroke);padding:.6rem .8rem;border-radius:10px}
+
+    /* Badge counters */
+    .badge{background:#11372d;border:1px solid var(--stroke);color:#c7efd9;border-radius:8px;padding:.25rem .4rem;font-size:.78rem}
+
+    /* QR (fake) */
+    .qr{width:120px;height:120px;background:repeating-linear-gradient(90deg,#091a14 0 4px,#0c241b 4px 8px),repeating-linear-gradient(0deg,#091a14 0 4px,#0c241b 4px 8px);border:6px solid #0b241d;border-radius:6px}
+
+    /* Language toggle */
+    .lang{margin-left:8px;border:1px solid var(--stroke);background:#0b241d;padding:.3rem .6rem;border-radius:8px}
+
+    /* Small helpers */
+    .right{margin-left:auto}
+    .center{display:flex;align-items:center;justify-content:center}
+    .hidden{display:none !important}
+  </style>
+</head>
+<body>
+  <!-- =============================== NAV =============================== -->
+  <nav class="nav">
+    <div class="nav-inner">
+      <div class="logo" onclick="Router.go('home')" style="cursor:pointer">
+        <span class="logo-badge" aria-hidden="true"></span>
+        NR-BOOKING
+        <span class="pill">🇧🇩 Fast · Secure · Local</span>
+      </div>
+      <div class="nav-links" id="navLinks">
+        <a class="tab" data-route="home">Home</a>
+        <a class="tab" data-route="search">Search</a>
+        <a class="tab" data-route="schedules">Schedules</a>
+        <a class="tab" data-route="booking">Booking</a>
+        <a class="tab" data-route="trips">My Trips <span class="badge" id="tripCount">0</span></a>
+        <a class="tab" data-route="admin">Admin</a>
+        <button class="lang" id="langToggle" title="Switch language">EN/BN</button>
+        <a class="buy" data-route="search">Buy Ticket</a>
+      </div>
+    </div>
+  </nav>
+
+  <!-- =============================== WRAP ============================== -->
+  <main class="wrap">
+    <!-- =========================== HOME / HERO ======================== -->
+    <section id="page-home" class="page">
+      <div class="hero">
+        <div class="card pad">
+          <span class="pill">🎫 Reserve instantly • 🔐 Secure checkout • 📱 Mobile e‑ticket</span>
+          <h1>Bangladesh Bus Ticket Reservation</h1>
+          <p class="muted">Search AC/Non‑AC buses across operators (Hanif, Shohagh, Green Line, Ena, Shyamoli, etc.), pick your seats, and pay securely via bKash/Nagad/Card (SSLCommerz). Your e‑ticket is saved under <em>My Trips</em>.</p>
+          <div class="row" style="margin-top:.5rem">
+            <button class="btn primary" onclick="Router.go('search')">Search Buses</button>
+            <button class="btn secondary" onclick="Router.go('trips')">View My Trips</button>
+            <button class="btn ghost" onclick="document.getElementById('aboutModal').classList.add('active')">How it works</button>
+          </div>
+        </div>
+        <div class="card pad">
+          <h3 class="title" style="font-size:1.3rem">Today’s Top Routes</h3>
+          <div class="row">
+            <span class="chip">Dhaka ⇄ Chattogram</span>
+            <span class="chip">Dhaka ⇄ Cox’s Bazar</span>
+            <span class="chip">Dhaka ⇄ Sylhet</span>
+            <span class="chip">Dhaka ⇄ Rajshahi</span>
+            <span class="chip">Dhaka ⇄ Rangpur</span>
+          </div>
+          <div class="hr"></div>
+          <small class="muted">Tip: Use EN/BN toggle for English/Bangla labels (demo).</small>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================== SEARCH ============================= -->
+    <section id="page-search" class="page hidden">
+      <div class="card pad">
+        <h2 class="title">Search Buses</h2>
+        <div class="form-grid">
+          <div>
+            <label id="lbl-from">From</label>
+            <input list="cityList" id="fromCity" placeholder="e.g., Dhaka" />
+          </div>
+          <div>
+            <label id="lbl-to">To</label>
+            <input list="cityList" id="toCity" placeholder="e.g., Chattogram" />
+          </div>
+          <div>
+            <label>Date</label>
+            <input type="date" id="travelDate" />
+          </div>
+          <div>
+            <label>Time</label>
+            <select id="timeBand">
+              <option value="any">Any</option>
+              <option value="morning">Morning (5–11)</option>
+              <option value="day">Day (11–17)</option>
+              <option value="evening">Evening (17–21)</option>
+              <option value="night">Night (21–5)</option>
+            </select>
+          </div>
+          <div>
+            <label>Class</label>
+            <select id="busClass">
+              <option value="any">Any</option>
+              <option value="nonac">Non‑AC</option>
+              <option value="ac">AC</option>
+              <option value="sleeper">Sleeper</option>
+            </select>
+          </div>
+          <div>
+            <label>Operator</label>
+            <select id="operator">
+              <option value="any">Any</option>
+            </select>
+          </div>
+        </div>
+        <div class="row" style="margin-top:.8rem">
+          <button class="btn primary" onclick="UI.performSearch()">Search</button>
+          <button class="btn secondary" onclick="UI.swapCities()">Swap</button>
+          <button class="btn ghost" onclick="UI.fillDemo()">Fill Demo</button>
+        </div>
+      </div>
+
+      <div class="card pad" id="resultsCard" style="margin-top:1rem;display:none">
+        <div class="row" style="align-items:center">
+          <h3 class="title" style="font-size:1.3rem;margin:0">Available Buses</h3>
+          <span class="right muted" id="resultMeta"></span>
+        </div>
+        <div id="results"></div>
+      </div>
+
+      <datalist id="cityList"></datalist>
+    </section>
+
+    <!-- =========================== SCHEDULES ========================== -->
+    <section id="page-schedules" class="page hidden">
+      <div class="card pad">
+        <h2 class="title">All Schedules (Demo Data)</h2>
+        <p class="muted">This table feeds search results. In production, fetch from your database/operational API.</p>
+        <div style="overflow:auto">
+          <table id="scheduleTable"></table>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================== BOOKING ============================ -->
+    <section id="page-booking" class="page hidden">
+      <div class="grid grid-2">
+        <div class="card pad">
+          <h2 class="title">Select Seats</h2>
+          <div id="seatMount" class="seat-wrap">
+            <!-- seat map + side will render here -->
+          </div>
+        </div>
+        <div class="card pad">
+          <h2 class="title">Passenger Details</h2>
+          <div class="grid" style="grid-template-columns:1fr 1fr;gap:.8rem">
+            <div>
+              <label>Full Name</label>
+              <input id="pName" placeholder="e.g., Md. Rafiul Islam" />
+            </div>
+            <div>
+              <label>Mobile (BD)</label>
+              <input id="pPhone" placeholder="01XXXXXXXXX" />
+            </div>
+            <div>
+              <label>Email (optional)</label>
+              <input id="pEmail" placeholder="name@mail.com" />
+            </div>
+            <div>
+              <label>National ID / Passport (optional)</label>
+              <input id="pNid" placeholder="Last 4 digits ok" />
+            </div>
+          </div>
+          <div class="hr"></div>
+          <h3 style="margin:0 0 .3rem">Payment</h3>
+          <div class="row">
+            <label class="chip"><input type="radio" name="pay" value="bkash" checked /> bKash</label>
+            <label class="chip"><input type="radio" name="pay" value="nagad" /> Nagad</label>
+            <label class="chip"><input type="radio" name="pay" value="card" /> Card (SSLCommerz)</label>
+          </div>
+          <div class="row" style="margin-top:1rem">
+            <button class="btn primary" id="payBtn" onclick="Checkout.pay()">Pay & Confirm</button>
+            <button class="btn ghost" onclick="Router.go('search')">Back to Search</button>
+          </div>
+          <p class="muted" style="margin-top:.6rem">Payment is sandboxed for demo. For real charges, connect your backend (see comments in code).</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================== TRIPS ============================== -->
+    <section id="page-trips" class="page hidden">
+      <div class="card pad">
+        <div class="row" style="align-items:center">
+          <h2 class="title">My Trips</h2>
+          <button class="btn ghost right" onclick="Storage.clearTrips()">Clear All</button>
+        </div>
+        <div id="myTrips" class="grid"></div>
+      </div>
+    </section>
+
+    <!-- =========================== ADMIN ============================== -->
+    <section id="page-admin" class="page hidden">
+      <div class="card pad">
+        <h2 class="title">Admin (Local Only)</h2>
+        <p class="muted">This panel mutates demo schedules in your browser (localStorage). In real apps, wire to your server DB.</p>
+        <div class="grid grid-3">
+          <div class="card pad">
+            <h3 style="margin:0 0 .4rem">Add/Update Route</h3>
+            <div class="grid" style="grid-template-columns:1fr 1fr;gap:.6rem">
+              <input id="adFrom" placeholder="From" />
+              <input id="adTo" placeholder="To" />
+              <input id="adOp" placeholder="Operator" />
+              <input id="adCoach" placeholder="Coach No (e.g., HNF-101)" />
+              <select id="adClass">
+                <option value="nonac">Non‑AC</option>
+                <option value="ac">AC</option>
+                <option value="sleeper">Sleeper</option>
+              </select>
+              <input id="adTime" placeholder="HH:MM" />
+              <input id="adDur" placeholder="Duration h" />
+              <input id="adFare" placeholder="Base fare (৳)" />
+              <select id="adLayout">
+                <option value="2x2">Layout 2x2</option>
+                <option value="2x1">Layout 2x1</option>
+                <option value="sleeper">Sleeper</option>
+              </select>
+              <button class="btn primary" onclick="Admin.addOrUpdate()">Save</button>
+            </div>
+          </div>
+          <div class="card pad">
+            <h3 style="margin:0 0 .4rem">Operators</h3>
+            <div id="opList" class="grid"></div>
+          </div>
+          <div class="card pad">
+            <h3 style="margin:0 0 .4rem">Export / Import</h3>
+            <div class="row">
+              <button class="btn secondary" onclick="Admin.exportData()">Export JSON</button>
+              <label class="btn ghost" for="impFile">Import JSON</label>
+              <input id="impFile" type="file" accept="application/json" class="hidden" />
+            </div>
+            <small class="muted">Note: replaces local demo data only.</small>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- =========================== MODALS ============================== -->
+  <div class="modal" id="aboutModal" role="dialog" aria-modal="true">
+    <div class="modal-card card pad">
+      <div class="row" style="align-items:center">
+        <h3 class="title" style="font-size:1.3rem;margin:0">How NR-BOOKING Works</h3>
+        <button class="btn ghost right" onclick="this.closest('.modal').classList.remove('active')">Close</button>
+      </div>
+      <ol>
+        <li>Search city ⇄ city, date, time band, class, operator.</li>
+        <li>Pick a trip → choose seats on the live seat map.</li>
+        <li>Fill passenger details and choose a payment method.</li>
+        <li>Complete payment → e‑ticket saved under <strong>My Trips</strong>.</li>
+      </ol>
+      <p class="muted">For real payments, connect a tiny backend and switch <code>Checkout.pay()</code> to call it (see code comments: SSLCommerz/bKash/Nagad guides).</p>
+    </div>
+  </div>
+
+  <!-- Toasts -->
+  <div class="toast" id="toast"></div>
+
+  <!-- =========================== APP SCRIPT ========================== -->
+  <script>
+    /* ================================================================
+       Utilities
+    =================================================================*/
+    const $ = (q, root=document) => root.querySelector(q);
+    const $$ = (q, root=document) => Array.from(root.querySelectorAll(q));
+    const fmt = new Intl.NumberFormat('en-BD', {style:'currency', currency:'BDT', maximumFractionDigits:0});
+    const todayISO = () => new Date().toISOString().slice(0,10);
+
+    const Toast = {
+      push(msg){
+        const box = $('#toast');
+        const t = document.createElement('div');
+        t.className = 't'; t.textContent = msg; box.appendChild(t);
+        setTimeout(()=>t.remove(), 3500);
+      }
+    };
+
+    /* ================================================================
+       Router (hash based)
+    =================================================================*/
+    const Router = {
+      pages:['home','search','schedules','booking','trips','admin'],
+      go(id){ location.hash = '#' + id; },
+      mount(){
+        const sync = ()=>{
+          const id = location.hash.replace('#','') || 'home';
+          this.pages.forEach(p=>$('#page-'+p).classList.toggle('hidden', p!==id));
+          $$('#navLinks .tab').forEach(el=>{
+            const r = el.dataset.route; el.setAttribute('aria-current', r===id ? 'page' : 'false');
+            el.classList.toggle('active', r===id);
+          });
+          if(id==='trips') UI.renderTrips();
+          if(id==='schedules') UI.renderScheduleTable();
+          if(id==='booking') UI.renderSeatStage();
+        };
+        window.addEventListener('hashchange', sync);
+        sync();
+      }
+    };
+
+    $$('#navLinks [data-route]').forEach(a=>a.addEventListener('click', e=>{
+      e.preventDefault(); Router.go(a.dataset.route);
+    }));
+
+    /* ================================================================
+       Demo Data + Storage
+    =================================================================*/
+    const Demo = {
+      cities:["Dhaka","Chattogram","Sylhet","Rajshahi","Khulna","Barishal","Rangpur","Cox's Bazar","Cumilla","Bogura"],
+      operators:["Hanif","Shohagh","Green Line","ENA","Shyamoli","Econo","SA Paribahan","Desh Travels"],
+      schedules:[
+        {id:'HNF-101', op:'Hanif', from:'Dhaka', to:'Chattogram', dep:'06:30', dur:6.5, class:'ac', layout:'2x2', fare:1200},
+        {id:'HNF-203', op:'Hanif', from:'Dhaka', to:"Cox's Bazar", dep:'22:30', dur:10, class:'ac', layout:'2x2', fare:1800},
+        {id:'GL-17',  op:'Green Line', from:'Dhaka', to:'Sylhet', dep:'07:30', dur:5.5, class:'ac', layout:'2x2', fare:1100},
+        {id:'ENA-9',  op:'ENA', from:'Dhaka', to:'Rajshahi', dep:'08:15', dur:5.2, class:'nonac', layout:'2x2', fare:750},
+        {id:'SML-55', op:'Shyamoli', from:'Dhaka', to:'Rangpur', dep:'21:45', dur:7.8, class:'nonac', layout:'2x2', fare:900},
+        {id:'SH-4',   op:'Shohagh', from:'Dhaka', to:'Khulna', dep:'14:00', dur:6.0, class:'ac', layout:'2x1', fare:950},
+        {id:'EC-22',  op:'Econo', from:'Dhaka', to:'Cumilla', dep:'18:30', dur:2.5, class:'nonac', layout:'2x2', fare:300},
+        {id:'DT-77',  op:'Desh Travels', from:'Dhaka', to:'Bogura', dep:'23:00', dur:5.5, class:'sleeper', layout:'sleeper', fare:1300},
+      ],
+    };
+
+    const Storage = {
+      keyTrips:'nr_trips', keyData:'nr_data',
+      get trips(){ return JSON.parse(localStorage.getItem(this.keyTrips)||'[]'); },
+      set trips(v){ localStorage.setItem(this.keyTrips, JSON.stringify(v)); UI.updateTripCount(); },
+      loadData(){
+        const j = JSON.parse(localStorage.getItem(this.keyData)||'null');
+        if(j) return j;
+        const seed={ cities:Demo.cities, operators:Demo.operators, schedules:Demo.schedules };
+        localStorage.setItem(this.keyData, JSON.stringify(seed));
+        return seed;
+      },
+      saveData(db){ localStorage.setItem(this.keyData, JSON.stringify(db)); },
+      clearTrips(){ localStorage.removeItem(this.keyTrips); UI.updateTripCount(); UI.renderTrips(); Toast.push('Cleared trips'); }
+    };
+
+    let DB = Storage.loadData();
+
+    /* ================================================================
+       UI helpers
+    =================================================================*/
+    const UI = {
+      init(){
+        // Cities + operators
+        const dl = $('#cityList'); dl.innerHTML = DB.cities.map(c=>`<option>${c}</option>`).join('');
+        const op = $('#operator'); op.innerHTML += DB.operators.map(o=>`<option>${o}</option>`).join('');
+        $('#travelDate').value = todayISO();
+        this.renderScheduleTable();
+        this.updateTripCount();
+      },
+      swapCities(){
+        const a=$('#fromCity'), b=$('#toCity'); const t=a.value; a.value=b.value; b.value=t;
+      },
+      fillDemo(){ $('#fromCity').value='Dhaka'; $('#toCity').value='Chattogram'; $('#busClass').value='ac'; $('#timeBand').value='morning'; Toast.push('Demo filled'); },
+      updateTripCount(){ $('#tripCount').textContent = Storage.trips.length; },
+      performSearch(){
+        const f=$('#fromCity').value.trim(), t=$('#toCity').value.trim();
+        if(!f||!t||f===t){ Toast.push('Pick valid FROM and TO'); return; }
+        const date=$('#travelDate').value||todayISO();
+        const band=$('#timeBand').value, cls=$('#busClass').value, op=$('#operator').value;
+        const out = DB.schedules.filter(s=> s.from===f && s.to===t && (cls==='any'||s.class===cls) && (op==='any'||s.op===op) && inBand(s.dep, band));
+        const res = $('#results'); res.innerHTML='';
+        if(out.length===0){ res.innerHTML='<p class="muted">No trips for your filters.</p>'; }
+        out.forEach(s=>{
+          const el = document.createElement('div'); el.className='trip';
+          el.innerHTML = `
+            <div><div class="op">${s.op} <span class="muted">• ${s.id}</span></div><div class="muted">${s.from} → ${s.to}</div></div>
+            <div><strong>${s.dep}</strong><div class="muted">Depart</div></div>
+            <div><strong>${(s.dur).toFixed(1)}h</strong><div class="muted">Duration</div></div>
+            <div><span class="tag">${clsLabel(s.class)}</span> <span class="tag">${layoutLabel(s.layout)}</span></div>
+            <div style="display:flex;gap:.5rem;align-items:center">
+              <div><strong>${fmt.format(s.fare)}</strong><div class="muted" style="font-size:.8rem">per seat</div></div>
+              <button class="btn primary" aria-label="Select ${s.op} ${s.id}" onclick='Booking.start(${JSON.stringify(s).replace(/"/g,"&quot;")})'>Select</button>
+            </div>`;
+          res.appendChild(el);
+        });
+        $('#resultMeta').textContent = `${out.length} result(s) • ${date}`;
+        $('#resultsCard').style.display='block';
+        Router.go('search');
+      },
+      renderScheduleTable(){
+        const tbl=$('#scheduleTable');
+        tbl.innerHTML = `
+          <thead>
+            <tr><th>Coach</th><th>Operator</th><th>From</th><th>To</th><th>Dep</th><th>Dur(h)</th><th>Class</th><th>Layout</th><th>Fare</th></tr>
+          </thead>
+          <tbody>
+            ${DB.schedules.map(s=>`
+              <tr>
+                <td>${s.id}</td><td>${s.op}</td><td>${s.from}</td><td>${s.to}</td>
+                <td>${s.dep}</td><td>${s.dur}</td><td>${clsLabel(s.class)}</td><td>${layoutLabel(s.layout)}</td>
+                <td>${fmt.format(s.fare)}</td>
+              </tr>`).join('')}
+          </tbody>`;
+      },
+      renderTrips(){
+        const host = $('#myTrips'); host.innerHTML='';
+        if(Storage.trips.length===0){ host.innerHTML = '<p class="muted">No trips yet. Buy a ticket to see it here.</p>'; return; }
+        Storage.trips.forEach(t=>{
+          const card = document.createElement('div'); card.className='card pad';
+          card.innerHTML = `
+            <div class="row" style="align-items:center">
+              <div>
+                <div class="title" style="font-size:1.2rem;margin:0">${t.op} • ${t.id} — ${t.from} → ${t.to}</div>
+                <div class="muted">${t.date} · ${t.dep} · ${clsLabel(t.class)} · Seats: ${t.seats.join(', ')}</div>
+              </div>
+              <div class="right" style="text-align:right">
+                <div class="total">${fmt.format(t.pay.total)}</div>
+                <small class="muted">PNR: <code>${t.pnr}</code></small>
+              </div>
+            </div>
+            <div class="hr"></div>
+            <div class="row" style="align-items:center">
+              <div class="qr" aria-hidden="true"></div>
+              <div style="margin-left:1rem">
+                <div><strong>${t.p.name}</strong> · ${t.p.phone}</div>
+                <div class="muted">${t.pay.method.toUpperCase()} · ${t.pay.txn || 'TXN-DEMO'}</div>
+              </div>
+              <span class="right"></span>
+              <button class="btn secondary" onclick='UI.printTicket(${JSON.stringify(t).replace(/"/g,"&quot;")})'>Print Ticket</button>
+            </div>`;
+          host.appendChild(card);
+        });
+      },
+      printTicket(t){
+        const w = window.open('', '_blank');
+        w.document.write(`<!doctype html><title>Ticket ${t.pnr}</title><style>body{font-family:system-ui} .b{border:1px solid #999;padding:10px;border-radius:8px}</style>
+          <h2>NR-BOOLKING E‑Ticket</h2>
+          <div class="b">
+            <div><strong>PNR:</strong> ${t.pnr}</div>
+            <div><strong>Route:</strong> ${t.from} → ${t.to}</div>
+            <div><strong>Operator:</strong> ${t.op} • ${t.id}</div>
+            <div><strong>Date/Time:</strong> ${t.date} ${t.dep}</div>
+            <div><strong>Seats:</strong> ${t.seats.join(', ')}</div>
+            <div><strong>Passenger:</strong> ${t.p.name} · ${t.p.phone}</div>
+            <div><strong>Paid:</strong> ${fmt.format(t.pay.total)} (${t.pay.method.toUpperCase()})</div>
+          </div>`);
+        w.document.close(); w.focus(); w.print();
+      },
+      renderSeatStage(){ if(!Booking.state.trip){ $('#seatMount').innerHTML='<p class="muted">No trip selected. Go to <strong>Search</strong> and choose a bus.</p>'; } else Booking.drawSeatUI(); }
+    };
+
+    function inBand(dep, band){
+      const [h] = dep.split(':').map(Number);
+      if(band==='any') return true;
+      if(band==='morning') return h>=5 && h<11;
+      if(band==='day') return h>=11 && h<17;
+      if(band==='evening') return h>=17 && h<21;
+      if(band==='night') return (h>=21&&h<=23) || (h>=0&&h<5);
+      return true;
+    }
+    const clsLabel = c => ({ac:'AC', nonac:'Non‑AC', sleeper:'Sleeper'})[c]||c;
+    const layoutLabel = l => ({'2x2':'2 × 2','2x1':'2 × 1','sleeper':'Sleeper'})[l]||l;
+
+    /* ================================================================
+       Booking + Seat Map
+    =================================================================*/
+    const Booking = {
+      state:{ trip:null, date:null, seats:[], held:new Set(), price:0 },
+      start(s){
+        this.state.trip = s; this.state.date = $('#travelDate').value || todayISO();
+        this.state.seats=[]; this.state.held = new Set(); this.state.price = s.fare;
+        Router.go('booking'); this.drawSeatUI(); Toast.push(`${s.op} ${s.id} selected.`);
+      },
+      seatLayout(){
+        // Simple generators; in real life, fetch seat map from server with holds.
+        const L = this.state.trip.layout;
+        if(L==='2x2') return {rows:10, colsLeft:2, colsRight:2, aisle:true};
+        if(L==='2x1') return {rows:12, colsLeft:2, colsRight:1, aisle:true};
+        if(L==='sleeper') return {rows:8, colsLeft:2, colsRight:2, aisle:true};
+        return {rows:10, colsLeft:2, colsRight:2, aisle:true};
+      },
+      randomBooked(){
+        // Random demo booked seats
+        const r = new Set();
+        const total = 6 + Math.floor(Math.random()*10);
+        const seatIds = [];
+        const L = this.seatLayout();
+        for(let i=1;i<=L.rows;i++){
+          const left = L.colsLeft; const right=L.colsRight;
+          for(let c=0;c<left;c++) seatIds.push(`L${i}${String.fromCharCode(65+c)}`);
+          for(let c=0;c<right;c++) seatIds.push(`R${i}${String.fromCharCode(65+c)}`);
+        }
+        while(r.size<total) r.add(seatIds[Math.floor(Math.random()*seatIds.length)]);
+        return r;
+      },
+      drawSeatUI(){
+        const mount = $('#seatMount'); if(!this.state.trip){ mount.innerHTML=''; return; }
+        const L = this.seatLayout();
+        const booked = this.randomBooked();
+        const makeRow = (i)=>{
+          const row = document.createElement('div'); row.className='row-seat';
+          // Left block
+          for(let c=0;c<L.colsLeft;c++) row.appendChild(this.makeSeat(i, 'L', c, booked));
+          // Aisle
+          if(L.aisle){ const gap = document.createElement('div'); gap.style.width='30px'; row.appendChild(gap); }
+          // Right block
+          for(let c=0;c<L.colsRight;c++) row.appendChild(this.makeSeat(i, 'R', c, booked));
+          return row;
+        };
+        const bus = document.createElement('div'); bus.className='bus';
+        for(let i=1;i<=L.rows;i++) bus.appendChild(makeRow(i));
+
+        const side = document.createElement('div'); side.className='side';
+        const s = this.state;
+        side.innerHTML = `
+          <div><strong>${s.trip.op}</strong> — ${s.trip.id}</div>
+          <div class="muted">${s.trip.from} → ${s.trip.to} · ${s.trip.dep} · ${clsLabel(s.trip.class)}</div>
+          <div class="hr"></div>
+          <div class="legend">
+            <span class="seat" title="Available"></span> Available
+            <span class="seat selected" title="Selected"></span> Selected
+            <span class="seat booked" title="Booked"></span> Booked
+          </div>
+          <div class="hr"></div>
+          <div id="selSeats">No seats selected</div>
+          <div class="row" style="margin-top:.4rem">
+            <input id="coupon" placeholder="Promo code" style="flex:1" />
+            <button class="btn secondary" onclick="Checkout.applyCoupon()">Apply</button>
+          </div>
+          <div class="hr"></div>
+          <div id="bill"></div>
+          <div class="row" style="margin-top:.6rem">
+            <button class="btn primary" onclick="document.getElementById('pName').focus()">Continue → Passenger</button>
+          </div>`;
+
+        mount.innerHTML='';
+        mount.appendChild(bus); mount.appendChild(side);
+        this.refreshSidebar();
+      },
+      makeSeat(i, side, c, booked){
+        const id = `${side}${i}${String.fromCharCode(65+c)}`;
+        const btn = document.createElement('button'); btn.className='seat'; btn.type='button'; btn.textContent=id.replace(/[LR]/,'');
+        if(booked.has(id)) btn.classList.add('booked');
+        btn.addEventListener('click', ()=>{
+          if(btn.classList.contains('booked')) return;
+          const idx = this.state.seats.indexOf(id);
+          if(idx>-1){ this.state.seats.splice(idx,1); btn.classList.remove('selected'); }
+          else { if(this.state.seats.length>=4){ Toast.push('Max 4 seats per booking'); return; } this.state.seats.push(id); btn.classList.add('selected'); }
+          this.refreshSidebar();
+        });
+        return btn;
+      },
+      refreshSidebar(){
+        const s=this.state; const sel=$('#selSeats');
+        sel.textContent = s.seats.length? ('Selected: '+s.seats.join(', ')) : 'No seats selected';
+        const fees = Checkout.compute(s.trip.fare, s.seats.length, $('#coupon').value.trim());
+        $('#bill').innerHTML = `
+          <div class="row"><span>Base Fare × ${s.seats.length||0}</span><span class="right">${fmt.format(fees.base)}</span></div>
+          <div class="row"><span>VAT (5%)</span><span class="right">${fmt.format(fees.vat)}</span></div>
+          <div class="row"><span>Service Fee</span><span class="right">${fmt.format(fees.fee)}</span></div>
+          ${fees.discount? `<div class="row"><span>Discount</span><span class="right">–${fmt.format(fees.discount)}</span></div>`:''}
+          <div class="hr"></div>
+          <div class="row total"><span>Total</span><span class="right">${fmt.format(fees.total)}</span></div>`;
+      }
+    };
+
+    /* ================================================================
+       Checkout / Payment (Demo + Integration Notes)
+    =================================================================*/
+    const Checkout = {
+      coupons:{ SAVE50:50, SAVE100:100 }, // flat BDT demo
+      lastBill:null,
+      compute(unit, qty, code){
+        const base = unit*qty; const vat = Math.round(base*0.05);
+        const fee = qty? 20*qty : 0; // small platform fee per seat
+        const discount = (code && this.coupons[code.toUpperCase()])? this.coupons[code.toUpperCase()] : 0;
+        const total = Math.max(0, base + vat + fee - discount);
+        this.lastBill = {base,vat,fee,discount,total};
+        return this.lastBill;
+      },
+      applyCoupon(){ Booking.refreshSidebar(); Toast.push('Coupon applied (if valid)'); },
+      pay(){
+        // Validate
+        if(!Booking.state.trip || Booking.state.seats.length===0){ Toast.push('Pick at least 1 seat'); return; }
+        const name=$('#pName').value.trim(), phone=$('#pPhone').value.trim();
+        if(!name){ Toast.push('Enter passenger name'); $('#pName').focus(); return; }
+        if(!/^((\+?88)?01[3-9]\d{8})$/.test(phone)){ Toast.push('Enter valid BD mobile'); $('#pPhone').focus(); return; }
+        const method = document.querySelector('input[name="pay"]:checked').value;
+        const bill = this.lastBill || this.compute(Booking.state.trip.fare, Booking.state.seats.length, $('#coupon').value.trim());
+
+        // --- Demo payment flow (mock) ---
+        $('#payBtn').disabled=true; Toast.push('Processing payment…');
+        setTimeout(()=>{
+          const ok = true; // flip to false to test failure
+          if(ok){
+            const trip = this.finalize(method, {name, phone, email:$('#pEmail').value.trim(), nid:$('#pNid').value.trim()}, bill);
+            Storage.trips = [...Storage.trips, trip];
+            Router.go('trips');
+            Toast.push('Payment successful. Ticket saved.');
+          } else {
+            Toast.push('Payment failed. Try again.');
+          }
+          $('#payBtn').disabled=false;
+        }, 1200);
+
+        /* -----------------------------------------------------------------
+           REAL INTEGRATION (outline)
+
+           1) Create a tiny backend (Node/Express, Python, etc.)
+
+              POST /api/pay
+              { amount, currency:'BDT', method:'bkash'|'nagad'|'card', trip:{...}, customer:{...} }
+
+           2) On server, use a gateway:
+
+              a) SSLCommerz (cards + mobile wallets)
+                 - Use their Sandbox. On /api/pay, call create_session with store_id/pass
+                 - Send amount, success_url, fail_url, tran_id, productinfo
+                 - Respond with { redirectGatewayURL }
+                 - On the front-end, window.location = redirectGatewayURL
+                 - Handle success/fail IPNs on your server; mark booking paid.
+
+              b) bKash/Nagad direct
+                 - Use official PGW (tokenized) APIs from your server
+                 - Create checkout/payment and return a redirect or execute on-behalf token.
+
+           3) After success webhooks, issue PNR and persist ticket in your DB
+              (also return it to client or show via /my-trips).
+           ----------------------------------------------------------------- */
+      },
+      finalize(method, passenger, bill){
+        const t = Booking.state.trip;
+        const pnr = 'BB' + Math.random().toString(36).slice(2,8).toUpperCase();
+        return {
+          id:t.id, op:t.op, from:t.from, to:t.to, dep:t.dep, date:Booking.state.date,
+          class:t.class, seats:[...Booking.state.seats], p:passenger,
+          pay:{ method, total:bill.total, base:bill.base, vat:bill.vat, fee:bill.fee, discount:bill.discount, txn:'TXN'+Date.now() },
+          pnr
+        };
+      }
+    };
+
+    /* ================================================================
+       Admin
+    =================================================================*/
+    const Admin = {
+      addOrUpdate(){
+        const s={
+          id:$('#adCoach').value.trim()||('NEW-'+(Math.random()*100|0)),
+          op:$('#adOp').value.trim()||'Custom', from:$('#adFrom').value.trim()||'Dhaka', to:$('#adTo').value.trim()||'Sylhet',
+          dep:$('#adTime').value.trim()||'09:00', dur:parseFloat($('#adDur').value)||5.0,
+          class:$('#adClass').value, layout:$('#adLayout').value, fare:parseInt($('#adFare').value)||500
+        };
+        const i = DB.schedules.findIndex(x=>x.id===s.id);
+        if(i>-1) DB.schedules[i]=s; else DB.schedules.push(s);
+        Storage.saveData(DB); UI.renderScheduleTable(); Toast.push('Saved schedule');
+      },
+      exportData(){ const blob = new Blob([JSON.stringify(DB,null,2)], {type:'application/json'}); const url = URL.createObjectURL(blob); const a=document.createElement('a'); a.href=url; a.download='nr-booking.json'; a.click(); URL.revokeObjectURL(url); },
+    };
+    $('#impFile').addEventListener('change', async (e)=>{
+      const f=e.target.files[0]; if(!f) return; const txt = await f.text(); DB = JSON.parse(txt); Storage.saveData(DB); UI.init(); Toast.push('Imported demo data');
+    });
+
+    /* ================================================================
+       Language (very light demo labels)
+    =================================================================*/
+    const i18n = {
+      BN:{ from:'থেকে', to:'যেতে', search:'বাস খুঁজুন', available:'উপলব্ধ বাস', passenger:'যাত্রীর তথ্য' },
+      EN:{ from:'From', to:'To', search:'Search Buses', available:'Available Buses', passenger:'Passenger Details' }
+    };
+    let lang='EN';
+    $('#langToggle').addEventListener('click', ()=>{
+      lang = (lang==='EN')?'BN':'EN';
+      $('#lbl-from').textContent = i18n[lang].from; $('#lbl-to').textContent = i18n[lang].to;
+      $$('#page-search .title')[0].textContent = i18n[lang].search;
+      if($('#resultsCard').style.display!=='none') $('#resultsCard .title').textContent = i18n[lang].available;
+      $$('#page-booking .title')[1].textContent = i18n[lang].passenger;
+      Toast.push(lang==='EN'? 'Switched to English' : 'বাংলা চালু হয়েছে');
+    });
+
+    /* ================================================================
+       Boot
+    =================================================================*/
+    function boot(){
+      UI.init(); Router.mount();
+      // seed operator list in admin
+      const opList=$('#opList'); opList.innerHTML = DB.operators.map(o=>`<div class="chip">${o}</div>`).join('');
+      // nav logo click fallback
+      $('.logo').addEventListener('keydown', e=>{ if(e.key==='Enter') Router.go('home'); });
+      // prefill cities datalist
+      const d = $('#cityList'); d.innerHTML = DB.cities.map(c=>`<option>${c}</option>`).join('');
+    }
+
+    document.addEventListener('DOMContentLoaded', boot);
+  </script>
+</body>
+</html>
